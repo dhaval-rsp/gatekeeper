@@ -1,6 +1,7 @@
 package in.dhavalrsp.gatekeeper.management.controller;
 
 import in.dhavalrsp.gatekeeper.management.dto.requestDto.LoginRequest;
+import in.dhavalrsp.gatekeeper.management.dto.responseDto.LoginResponse;
 import in.dhavalrsp.gatekeeper.management.service.AuthenticationService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
