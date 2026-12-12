@@ -9,9 +9,9 @@ import java.util.Optional;
 
 public interface OrganizationRepository extends JpaRepository<Organization, Long> {
 
-    boolean existByNameIgnoreCase(String name);
+    boolean existsByNameIgnoreCase(String name);
 
-    boolean existBySlugIgnoreCase(String slug);
+    boolean existsBySlugIgnoreCase(String slug);
 
     List<Organization> findAllByStatusNot(OrganizationStatus status);
 
