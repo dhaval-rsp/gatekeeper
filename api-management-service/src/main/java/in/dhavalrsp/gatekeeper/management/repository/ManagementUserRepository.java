@@ -11,6 +11,6 @@ public interface ManagementUserRepository extends JpaRepository <ManagementUser,
 
     Optional<ManagementUser> findByOrganizationId (Long organizationId);
 
-    boolean existByUsername(String username);
+    boolean existsByUsername(String username);
 
 }
