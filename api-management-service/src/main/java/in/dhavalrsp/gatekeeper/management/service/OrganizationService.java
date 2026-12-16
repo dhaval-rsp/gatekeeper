@@ -137,8 +137,6 @@ public class OrganizationService {
         organization.setUpdatedAt(LocalDateTime.now());
     }
 
-
-
     @Transactional
     public TenantAdminResponse createTenantAdmin(Long organizationId, TenantAdminRequest request) {
         long startedAt = System.nanoTime();
@@ -211,5 +209,10 @@ public class OrganizationService {
     private Organization getOrganization(Long id) {
         return organizationRepository.findByIdAndStatusNot(id, OrganizationStatus.DELETED)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Organization not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public OrganizationResponse getOwnOrganization() {
+        return OrganizationResponse.from(tenantContext.getOrganization());
     }
 }
