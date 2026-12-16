@@ -20,6 +20,6 @@ public class TenantAdminResponse {
                 user.getOrganization().getId(),
                 user.getUsername(),
                 user.isEnabled()
-                );
+        );
     }
 }
