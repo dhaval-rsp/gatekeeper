@@ -18,10 +18,8 @@ public class TenantOrganizationController {
     }
 
     @GetMapping
-    public ResponseEntity<OrganizationResponse>  updateOwnOrganization (
-            @Valid @RequestBody TenantOrganizationRequest request){
-
-        return ResponseEntity.ok(organizationService.updateOwnOrganization(request));
+    public ResponseEntity<OrganizationResponse> getOwnOrganization() {
+        return ResponseEntity.ok(organizationService.getOwnOrganization());
     }
 
     @PutMapping
