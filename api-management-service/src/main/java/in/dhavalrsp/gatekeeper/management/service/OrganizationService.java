@@ -236,7 +236,6 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public OrganizationResponse getOwnOrganization() {
-        OrganizationService tenantContext;
         return OrganizationResponse.from(tenantContext.getOrganization());
     }
 
