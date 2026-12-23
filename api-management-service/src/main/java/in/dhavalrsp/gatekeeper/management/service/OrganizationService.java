@@ -1,19 +1,23 @@
 package in.dhavalrsp.gatekeeper.management.service;
 
+import in.dhavalrsp.gatekeeper.management.repository.ManagementUserRepository;
+import in.dhavalrsp.gatekeeper.management.repository.OrganizationRepository;
+import in.dhavalrsp.gatekeeper.management.repository.RoleRepository;
+
 import in.dhavalrsp.gatekeeper.management.dto.requestDto.OrganizationRequest;
-import in.dhavalrsp.gatekeeper.management.dto.requestDto.OrganizationStatusRequest;
-import in.dhavalrsp.gatekeeper.management.dto.requestDto.TenantAdminRequest;
-import in.dhavalrsp.gatekeeper.management.dto.requestDto.TenantOrganizationRequest;
 import in.dhavalrsp.gatekeeper.management.dto.responseDto.OrganizationResponse;
+import in.dhavalrsp.gatekeeper.management.dto.requestDto.OrganizationStatusRequest;
+
+import in.dhavalrsp.gatekeeper.management.dto.requestDto.TenantAdminRequest;
 import in.dhavalrsp.gatekeeper.management.dto.responseDto.TenantAdminResponse;
+import in.dhavalrsp.gatekeeper.management.dto.requestDto.TenantOrganizationRequest;
+
 import in.dhavalrsp.gatekeeper.management.entity.ManagementUser;
 import in.dhavalrsp.gatekeeper.management.entity.Organization;
 import in.dhavalrsp.gatekeeper.management.entity.OrganizationStatus;
 import in.dhavalrsp.gatekeeper.management.entity.Role;
+
 import in.dhavalrsp.gatekeeper.management.exception.ApiException;
-import in.dhavalrsp.gatekeeper.management.repository.ManagementUserRepository;
-import in.dhavalrsp.gatekeeper.management.repository.OrganizationRepository;
-import in.dhavalrsp.gatekeeper.management.repository.RoleRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -89,10 +93,11 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationResponse update(Long id, OrganizationRequest request) {
+        // from request we are receiving name and slug only
         long startedAt = System.nanoTime();
-        Organization organization = getOrganization(id);
+        Organization organization = getOrganization(id); // gives organization object from helper method
 
-        checkUnique(request.getName(), request.getSlug(), id);
+        checkUnique(request.getName(), request.getSlug(), id); // confirmed uniquness
 
         organization.setName(request.getName());
         organization.setSlug(request.getSlug());
@@ -107,16 +112,17 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationResponse changeStatus(Long id, OrganizationStatusRequest request) {
+        // from request we are getting only status [PENDING, ACTIVE like enum]
 
         long startedAt = System.nanoTime();
-        Organization organization = getOrganization(id);
+        Organization organization = getOrganization(id); // fetched organization object from helper method
 
         if(request.getStatus() == OrganizationStatus.DELETED) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Use DELETE to soft-delete an organization");
-        }
+        } // cannot set DELETED status
 
-        organization.setStatus(request.getStatus());
+        organization.setStatus(request.getStatus()); // Except DELETE any other status will be setted
         organization.setUpdatedAt(LocalDateTime.now());
 
         auditService.record(organization, "CHANGE_ORGANIZATION_STATUS",
@@ -130,8 +136,8 @@ public class OrganizationService {
     public void delete(Long id) {
         long startedAt = System.nanoTime();
 
-        Organization organization = getOrganization(id);
-        organization.setStatus(OrganizationStatus.DELETED);
+        Organization organization = getOrganization(id); // fetched organization object
+        organization.setStatus(OrganizationStatus.DELETED); // applied delete method
         organization.setDeletedAt(LocalDateTime.now());
         organization.setUpdatedAt(LocalDateTime.now());
 
@@ -142,17 +148,19 @@ public class OrganizationService {
 
     @Transactional
     public TenantAdminResponse createTenantAdmin(Long organizationId, TenantAdminRequest request) {
+        // TenantAdminRequest object takes name and password only
+
         long startedAt = System.nanoTime();
-        Organization organization = getOrganization(organizationId);
+        Organization organization = getOrganization(organizationId); // fetched organization object from helper method
 
         if(managementUserRepository.findByOrganizationId(organizationId).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT,
                     "This organization already has a tenant administrator");
-        }
+        } // checking in managementuser repo that is management_user table it should not have current org id
 
         if(managementUserRepository.existsByUsername(request.getUsername())) {
             throw new ApiException(HttpStatus.CONFLICT, "Username already exists");
-        }
+        } // username should be unique checking in managementuserrepo that is management_user table
 
         Role role = roleRepository.findByName("TENANT_ADMIN")
                 .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
@@ -182,11 +190,22 @@ public class OrganizationService {
 
     @Transactional
     public TenantAdminResponse updateTenantAdmin(Long organizationId, TenantAdminRequest request) {
-        long startedAt = System.nanoTime();
-        ManagementUser user = getTenantAdminEntity(organizationId);
+        // TenantAdminRequest object takes name and password only
+        // we are taking org id , username, password as input
 
+        long startedAt = System.nanoTime();
+        ManagementUser user = getTenantAdminEntity(organizationId); // fetched tenantadmin object from given org id
+
+        /*
+        if your entered username matches with user's username then if block skips
+                because user equals request same then true but ! makes it false
+        if your entered username not equals to user's username
+                so user equals request becomes false but ! makes it true now check 2nd condition
+                the request username [your entered username] should not exist in managemet user repo
+         */
         if(!user.getUsername().equals(request.getUsername())
-                && managementUserRepository.existsByUsername(request.getUsername())) {
+                && managementUserRepository.existsByUsername(request.getUsername())
+        ) {
             throw new ApiException(HttpStatus.CONFLICT, "Username already exists");
         }
 
@@ -206,7 +225,7 @@ public class OrganizationService {
     public void deleteTenantAdmin(Long organizationId) {
         long startedAt = System.nanoTime();
 
-        ManagementUser user = getTenantAdminEntity(organizationId);
+        ManagementUser user = getTenantAdminEntity(organizationId); // fetch tenantadmin object using org id
 
         auditService.record(user.getOrganization(), "DELETE_TENANT_ADMIN",
                 "MANAGEMENT_USER", user.getId().toString(), startedAt,
@@ -242,17 +261,24 @@ public class OrganizationService {
         return OrganizationResponse.from(organization);
     }
 
+    //--------------------------------------//
+    // ********** HELPER METHODS ********** //
+    //--------------------------------------//
+
+    // getOrganization - gives organization object
     private Organization getOrganization(Long id) {
         return organizationRepository.findByIdAndStatusNot(id, OrganizationStatus.DELETED)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Organization not found"));
     }
 
+    // getTenantAdminEntity - gives management user object
     private ManagementUser getTenantAdminEntity(Long organizationId) {
         getOrganization(organizationId);
         return managementUserRepository.findByOrganizationId(organizationId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Tenant administrator not found"));
     }
 
+    // checkUnique - validating uniquness of organization
     private void checkUnique(String name, String slug, Long currentId) {
         if(organizationRepository.existsByNameIgnoreCase(name)) {
             Organization current = currentId == null ?

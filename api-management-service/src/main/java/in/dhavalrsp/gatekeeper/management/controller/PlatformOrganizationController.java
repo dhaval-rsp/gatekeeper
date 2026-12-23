@@ -1,12 +1,11 @@
 package in.dhavalrsp.gatekeeper.management.controller;
 
-
+import in.dhavalrsp.gatekeeper.management.service.OrganizationService;
 import in.dhavalrsp.gatekeeper.management.dto.requestDto.OrganizationRequest;
+import in.dhavalrsp.gatekeeper.management.dto.responseDto.OrganizationResponse;
 import in.dhavalrsp.gatekeeper.management.dto.requestDto.OrganizationStatusRequest;
 import in.dhavalrsp.gatekeeper.management.dto.requestDto.TenantAdminRequest;
-import in.dhavalrsp.gatekeeper.management.dto.responseDto.OrganizationResponse;
 import in.dhavalrsp.gatekeeper.management.dto.responseDto.TenantAdminResponse;
-import in.dhavalrsp.gatekeeper.management.service.OrganizationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -64,7 +63,9 @@ public class PlatformOrganizationController {
         return ResponseEntity.noContent().build();
     }
 
+    // --------------------------
     // CRUD --> Tenant Admins
+    // --------------------------
     @PostMapping("/{organizationId}/tenant-admin")
     public ResponseEntity<TenantAdminResponse> createTenantAdmin(@PathVariable Long organizationId,
                                                                  @Valid @RequestBody TenantAdminRequest request) {
