@@ -17,14 +17,22 @@ public class TenantOrganizationController {
         this.organizationService = organizationService;
     }
 
+    //--------------------------------------------------------------------------//
+    // ********** OWN ORGANIZATION CRUD METHODS USED BY TENANT ADMIN ********** //
+    //--------------------------------------------------------------------------//
+
+    // tenant fetching its organization
     @GetMapping
     public ResponseEntity<OrganizationResponse> getOwnOrganization() {
         return ResponseEntity.ok(organizationService.getOwnOrganization());
     }
 
+    // tenant updating its organization
     @PutMapping
     public ResponseEntity<OrganizationResponse> updateOwnOrganization(
             @Valid @RequestBody TenantOrganizationRequest request) {
+
+        // request object can take only name
         return ResponseEntity.ok(organizationService.updateOwnOrganization(request));
     }
 }

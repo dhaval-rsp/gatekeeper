@@ -52,52 +52,78 @@ public class OrganizationService {
         this.auditService = auditService;
     }
 
+    //-------------------------------------------------//
+    // ********** ORGANIZATION CRUD METHODS ********** //
+    //-------------------------------------------------//
+
+    // CREATE --> creating organization
     @Transactional
     public OrganizationResponse create(OrganizationRequest request) {
+        // request accepts only 2 prams --> name and slug
+
         long startedAt = System.nanoTime();
 
         checkUnique(request.getName(), request.getSlug(), null);
 
+        // entity object created
         Organization organization = new Organization();
+
+        // setting entity object with the help of request params and other valuse
         organization.setName(request.getName());
         organization.setSlug(request.getSlug());
         organization.setStatus(OrganizationStatus.PENDING);
         organization.setCreatedAt(LocalDateTime.now());
         organization.setUpdatedAt(LocalDateTime.now());
 
+        // saving organization entity object into database
         organizationRepository.save(organization);
 
+        // auditing organization entity
         auditService.record(organization, "CREATE_ORGANIZATION", "ORGANIZATION",
                 organization.getId().toString(), startedAt,
                 "Organization created in PENDING status");
 
+        // returing organizationresponse by converting entity object using from method
         return OrganizationResponse.from(organization);
     }
 
+    // FINDALL --> list of all organization
     @Transactional(readOnly = true)
     public List<OrganizationResponse> findAll() {
+
+        // creating response list to store all the result
         List<OrganizationResponse>  response = new ArrayList<OrganizationResponse>();
 
         for(Organization organization:
                 organizationRepository.findAllByStatusNot(OrganizationStatus.DELETED)) {
+
+            // after fetching organization adding into response list
             response.add(OrganizationResponse.from(organization));
         }
 
         return response;
     }
 
+    // FIND --> getting particular organization using id
     @Transactional(readOnly = true)
     public OrganizationResponse findById(Long id) {
+
+        //getOrganization is helper method that gives organization object
         return OrganizationResponse.from(getOrganization(id));
     }
 
+    // UPDATE --> update using organization id + org request parms
     @Transactional
     public OrganizationResponse update(Long id, OrganizationRequest request) {
-        // from request we are receiving name and slug only
-        long startedAt = System.nanoTime();
-        Organization organization = getOrganization(id); // gives organization object from helper method
+        // from request object taking name and slug params only
 
-        checkUnique(request.getName(), request.getSlug(), id); // confirmed uniquness
+        long startedAt = System.nanoTime();
+
+        // entity variable storing organization object which fetched from helper method getOrganization
+        Organization organization = getOrganization(id);
+
+        // confirmed uniquness
+        checkUnique(request.getName(), request.getSlug(), id);
 
         organization.setName(request.getName());
         organization.setSlug(request.getSlug());
@@ -110,19 +136,24 @@ public class OrganizationService {
         return OrganizationResponse.from(organization);
     }
 
+    // CHANGESTATUS --> updating status using organization id + request parms
     @Transactional
     public OrganizationResponse changeStatus(Long id, OrganizationStatusRequest request) {
-        // from request we are getting only status [PENDING, ACTIVE like enum]
+        // from request we are getting only status that is enum [PENDING, ACTIVE like enum]
 
         long startedAt = System.nanoTime();
-        Organization organization = getOrganization(id); // fetched organization object from helper method
 
+        // fetched organization object from helper method and stored in org entity variable
+        Organization organization = getOrganization(id);
+
+        // cannot set DELETED status
         if(request.getStatus() == OrganizationStatus.DELETED) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Use DELETE to soft-delete an organization");
-        } // cannot set DELETED status
+        }
 
-        organization.setStatus(request.getStatus()); // Except DELETE any other status will be setted
+        // Except DELETE any other status will be setted
+        organization.setStatus(request.getStatus());
         organization.setUpdatedAt(LocalDateTime.now());
 
         auditService.record(organization, "CHANGE_ORGANIZATION_STATUS",
@@ -132,6 +163,7 @@ public class OrganizationService {
         return OrganizationResponse.from(organization);
     }
 
+    // DELETE --> delete organization using id
     @Transactional
     public void delete(Long id) {
         long startedAt = System.nanoTime();
@@ -146,9 +178,14 @@ public class OrganizationService {
                 "Organization soft-deleted");
     }
 
+    //-------------------------------------------------//
+    // ********** TENANT ADMIN CRUD METHODS ********** //
+    //-------------------------------------------------//
+
+    // CREATETENANTADMIN --> creating tenant admin using org id + tenant admin request parms
     @Transactional
     public TenantAdminResponse createTenantAdmin(Long organizationId, TenantAdminRequest request) {
-        // TenantAdminRequest object takes name and password only
+        // TenantAdminRequest request params takes name and password only
 
         long startedAt = System.nanoTime();
         Organization organization = getOrganization(organizationId); // fetched organization object from helper method
@@ -234,6 +271,10 @@ public class OrganizationService {
         managementUserRepository.delete(user);
     }
 
+    //--------------------------------------------------------------------------//
+    // ********** OWN ORGANIZATION CRUD METHODS USED BY TENANT ADMIN ********** //
+    //--------------------------------------------------------------------------//
+
     @Transactional(readOnly = true)
     public OrganizationResponse getOwnOrganization() {
         return OrganizationResponse.from(tenantContext.getOrganization());
@@ -264,13 +305,13 @@ public class OrganizationService {
     // ********** HELPER METHODS ********** //
     //--------------------------------------//
 
-    // getOrganization - gives organization object
+    // getOrganization - gives organization object by org id
     private Organization getOrganization(Long id) {
         return organizationRepository.findByIdAndStatusNot(id, OrganizationStatus.DELETED)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Organization not found"));
     }
 
-    // getTenantAdminEntity - gives management user object
+    // getTenantAdminEntity - gives management user object by org id
     private ManagementUser getTenantAdminEntity(Long organizationId) {
         getOrganization(organizationId);
         return managementUserRepository.findByOrganizationId(organizationId)

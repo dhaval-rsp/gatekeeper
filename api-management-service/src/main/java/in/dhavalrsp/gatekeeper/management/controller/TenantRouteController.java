@@ -31,6 +31,12 @@ public class TenantRouteController {
         this.routeService = routeService;
     }
 
+    // ALL THESE METHODS ARE ACCESSIBLE FOR TENANT_ADMIN ONLY
+
+    //-------------------------------------------------//
+    // ********** ROUTE CRUD METHODS ********** //
+    //-------------------------------------------------//
+
     @PostMapping("/routes")
     public ResponseEntity<RouteResponse> create(@Valid @RequestBody RouteRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
