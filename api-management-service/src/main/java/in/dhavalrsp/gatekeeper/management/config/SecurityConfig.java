@@ -137,4 +137,24 @@ public class SecurityConfig {
         };
     }
 
+    /*
+    Converter<Jwt, AbstractAuthenticationToken>
+        -> takes a verified Jwt object and converts it into a Spring Security authentication object stored in SecurityContextHolder for the current request.
+
+    jwt.getClaimAsString("role")
+        -> reads the custom "role" claim embedded in the JWT during login (e.g., "PLATFORM_ADMIN", "TENANT_ADMIN", or "GATEWAY_SERVICE").
+
+    SimpleGrantedAuthority("ROLE_" + role)
+        -> wraps the role with the "ROLE_" prefix because Spring Security's hasRole("PLATFORM_ADMIN") internally checks for the authority "ROLE_PLATFORM_ADMIN".
+
+    Collections.singletonList(...)
+        -> creates a single-item list of authorities since each user in this service has one role.
+
+    new JwtAuthenticationToken(jwt, authorities, jwt.getSubject())
+        -> builds the authenticated token containing:
+            - jwt: the decoded token (used later by TenantContext to read "organizationId")
+            - authorities: the single "ROLE_<role>" authority for access checks
+            - jwt.getSubject(): the JWT "sub" claim (username), returned by authentication.getName() in AuditService
+    */
+
 }
