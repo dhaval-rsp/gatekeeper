@@ -37,40 +37,47 @@ public class TenantRouteController {
     // ********** ROUTE CRUD METHODS ********** //
     //-------------------------------------------------//
 
+    // CREATE --> creating route for own organization
     @PostMapping("/routes")
     public ResponseEntity<RouteResponse> create(@Valid @RequestBody RouteRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(routeService.create(request));
     }
 
+    // FINDALL --> fetching all own organization route
     @GetMapping("/routes")
     public ResponseEntity<List<RouteResponse>> findAll() {
         return ResponseEntity.ok(routeService.findAllForTenant());
     }
 
+    // FINDBYID --> fetching only one particular route
     @GetMapping("/routes/{id}")
     public ResponseEntity<RouteResponse> findById(@PathVariable Long id) {
         return ResponseEntity.ok(routeService.findById(id));
     }
 
+    // UPDATE --> updating particular route by id
     @PutMapping("/routes/{id}")
     public ResponseEntity<RouteResponse> update(@PathVariable Long id,
                                                 @Valid @RequestBody RouteRequest request) {
         return ResponseEntity.ok(routeService.update(id, request));
     }
 
+    // CHANGESTATUS --> updating only status by id
     @PatchMapping("/routes/{id}/status")
     public ResponseEntity<RouteResponse> changeStatus(@PathVariable Long id,
                                                       @Valid @RequestBody RouteStatusRequest request) {
         return ResponseEntity.ok(routeService.changeStatus(id, request));
     }
 
+    // DELETE --> deleting particular route by id
     @DeleteMapping("/routes/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         routeService.delete(id);
         return ResponseEntity.noContent().build();
     }
 
+    // GETVERSION --> fetching all the versions of a route
     @GetMapping("/route-versions/{routeId}")
     public ResponseEntity<List<RouteVersionResponse>> getVersions(
             @PathVariable String routeId) {

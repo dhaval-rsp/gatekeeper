@@ -50,10 +50,20 @@ public class RouteService {
         this.objectMapper = objectMapper;
     }
 
+    // ALL THESE METHODS ARE ACCESSIBLE FOR TENANT_ADMIN ONLY
+
+    //-------------------------------------------------//
+    // ********** ROUTE CRUD METHODS ********** //
+    //-------------------------------------------------//
+
+    // CREATE --> creating route for own organization
     @Transactional
     public RouteResponse create(RouteRequest request) {
+        // RouteRequest takes multiple parms from user
+
         long startedAt = System.nanoTime();
 
+        // using tenantContext to fetching organization entity based on login authentication
         Organization organization = tenantContext.getOrganization();
         validate(request, organization);
 
@@ -203,9 +213,17 @@ public class RouteService {
         }
     }
 
+    //-------------------------------------------------//
+    // ********** HELPER METHODS ********** //
+    //-------------------------------------------------//
+
+    // VALIDATE --> validating route
     private void validate(RouteRequest request, Organization organization) {
+
+        // prefix pattern should be /foodfast/
         String tenantPrefix = "/" + organization.getSlug() + "/";
 
+        // matching requested pathpattern with our condition tenantprefix
         if(!request.getPathPattern().startsWith(tenantPrefix)) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "pathPattern must start with the tenant prefix " + tenantPrefix);
@@ -246,6 +264,7 @@ public class RouteService {
         }
     }
 
+    // NORMALIZEMETHODS --> validating methods, convert into all caps then check valid http method
     private Set<String> normalizeMethods(Set<String> methods) {
         Set<String> normalized = new HashSet<String>();
         for(String method : methods) {
@@ -261,6 +280,7 @@ public class RouteService {
         return normalized;
     }
 
+    // SAVEVERSION
     private void saveVersion(ApiRoute route, String changeType) {
         RouteConfigurationVersion version = new RouteConfigurationVersion();
         version.setOrganization(route.getOrganization());

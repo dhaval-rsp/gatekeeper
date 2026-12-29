@@ -19,7 +19,7 @@ public class Organization {
     private Long id;
 
     private String name;
-    private String slug;
+    private String slug; // e.g https://myfood.com/foodfast so foodfast is slug here
 
     @Enumerated(EnumType.STRING)
     private OrganizationStatus status;
