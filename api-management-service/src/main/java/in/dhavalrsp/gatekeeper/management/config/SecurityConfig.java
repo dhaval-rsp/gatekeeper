@@ -78,7 +78,16 @@ public class SecurityConfig {
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
+    
+    /*
+    PasswordEncoder
+        -> Spring Security interface with encode(rawPassword) to hash passwords and matches(rawPassword, encodedPassword) to verify them.
 
+    BCryptPasswordEncoder
+        -> industry-standard hashing algorithm that adds a random salt per password and is intentionally slow to resist brute-force attacks.
+
+    Note: BCrypt is one-way hashing (not encryption), so the original plain-text password can never be reversed from the stored password_hash.
+    */
     @Bean
     public JwtEncoder jwtEncoder(@Value("${security.jwt.secret}") String secret) {
         SecretKey secretKey = new SecretKeySpec(
