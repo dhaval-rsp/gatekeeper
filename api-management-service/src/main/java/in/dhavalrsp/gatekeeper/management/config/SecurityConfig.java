@@ -96,6 +96,22 @@ public class SecurityConfig {
         return NimbusJwtEncoder.withSecretKey(secretKey).algorithm(MacAlgorithm.HS256).build();
     }
 
+    /*
+    JwtEncoder
+        -> Spring Security interface used during login (in AuthenticationService) to create and sign JWT tokens.
+
+    @Value("${security.jwt.secret}") String secret
+        -> injects the secret key string defined in application.properties under security.jwt.secret.
+
+    SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256")
+        -> converts the secret string into UTF-8 bytes and wraps it as a symmetric cryptographic key for the HMAC-SHA256 algorithm.
+
+    NimbusJwtEncoder.withSecretKey(secretKey).algorithm(MacAlgorithm.HS256).build()
+        -> builds the Nimbus JWT encoder configured to sign tokens using HS256 (HMAC with SHA-256).
+
+    Note: Because HS256 is symmetric, the exact same secret key is used both to sign tokens here and to verify them in jwtDecoder.
+    */
+
     @Bean
     public JwtDecoder jwtDecoder(@Value("${security.jwt.secret}") String secret) {
         SecretKey secretKey = new SecretKeySpec(
