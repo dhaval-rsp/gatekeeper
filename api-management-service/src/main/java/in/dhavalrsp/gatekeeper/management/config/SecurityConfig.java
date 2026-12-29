@@ -119,6 +119,16 @@ public class SecurityConfig {
         return NimbusJwtDecoder.withSecretKey(secretKey).macAlgorithm(MacAlgorithm.HS256).build();
     }
 
+    /*
+    JwtDecoder
+        -> Spring Security interface used on every protected request to parse, verify the signature, and check expiration of an incoming JWT token.
+
+    NimbusJwtDecoder.withSecretKey(secretKey).macAlgorithm(MacAlgorithm.HS256).build()
+        -> builds the Nimbus JWT decoder configured with the same HmacSHA256 SecretKey and HS256 algorithm used in jwtEncoder.
+
+    Note: If the token is tampered with, signed with a different key, or expired, decoding fails and Spring rejects the request with 401 Unauthorized.
+    */
+
     private Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {
         return jwt -> {
             String role = jwt.getClaimAsString("role");
