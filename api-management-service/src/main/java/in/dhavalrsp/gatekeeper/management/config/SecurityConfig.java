@@ -27,7 +27,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http.csrf(csrf -> csrf.disable())
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/health", "/api/auth/login").permitAll()
                         .requestMatchers("/api/platform/**").hasRole("PLATFORM_ADMIN")
@@ -35,11 +36,43 @@ public class SecurityConfig {
                         .requestMatchers("/api/gateway/**").hasRole("GATEWAY_SERVICE")
                         .anyRequest().authenticated()
                 )
-                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(jwt ->
-                        jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(jwt -> jwt
+                                .jwtAuthenticationConverter(jwtAuthenticationConverter())));
 
         return http.build();
     }
+
+    /*
+    @Bean - registers the returned SecurityFilterChain as a Spring bean so Spring Security applies
+        these rules to every incoming HTTP request.
+
+    SecurityFilterChain - defines the sequence of security filters (CSRF check, session handling, authorization, JWT validation)
+        that every request passes through.
+
+    http.csrf(csrf -> csrf.disable()) -
+        disables CSRF protection because this is a stateless REST API using JWT headers, not cookie-based browser sessions.
+
+    sessionManagement(...STATELESS) -
+        stops Spring from creating or storing HTTP sessions on the server; every request must carry its own JWT token.
+
+    authorizeHttpRequests(...) -
+        defines URL-level access rules, evaluated from top to bottom (first match wins):
+
+        - /health, /api/auth/login -> permitAll(): public endpoints, no token required.
+        - /api/platform/** -> hasRole("PLATFORM_ADMIN"): only JWTs with authority ROLE_PLATFORM_ADMIN are allowed.
+        - /api/tenant/** -> hasRole("TENANT_ADMIN"): only JWTs with authority ROLE_TENANT_ADMIN are allowed.
+        - /api/gateway/** -> hasRole("GATEWAY_SERVICE"): only JWTs with authority ROLE_GATEWAY_SERVICE are allowed.
+        - anyRequest().authenticated() -> any other URL still requires a valid JWT token (any role).
+
+    oauth2ResourceServer(...jwt(...)) -
+        enables JWT authentication so Spring reads the "Authorization: Bearer <token>" header and validates it using the JwtDecoder bean.
+
+    jwtAuthenticationConverter(...) -
+        plugs in our custom converter method to turn the JWT's "role" claim into a Spring Security authority ("ROLE_<role>") so hasRole(...) works.
+
+    return http.build() - builds and returns the final configured SecurityFilterChain object to Spring.
+    */
 
     @Bean
     public PasswordEncoder passwordEncoder() {
