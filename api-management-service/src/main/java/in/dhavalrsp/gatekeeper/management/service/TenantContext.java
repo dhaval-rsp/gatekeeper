@@ -21,19 +21,24 @@ public class TenantContext {
 
     public Organization getOrganization() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        // fetches the authenticated user for the current HTTP request (set earlier by Spring Security after validating the JWT in SecurityConfig).
 
         if(!(authentication instanceof JwtAuthenticationToken)) {
+            // safety check to ensure the caller authenticated with a JWT; rejects with 403 Forbidden if not.
+
             throw new ApiException(HttpStatus.FORBIDDEN, "Tenant identity is missing");
         }
 
-        Long organizationId = ((JwtAuthenticationToken) authentication).getToken()
-                .getClaim("organizationId");
+        Long organizationId =
+                ((JwtAuthenticationToken) authentication).getToken().getClaim("organizationId");
+        // extracts the custom "organizationId" claim embedded in the JWT during login (only TENANT_ADMIN tokens carry this claim).
 
         if(organizationId == null) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Tenant identity is missing");
         }
 
-        Organization organization = organizationRepository.findById(organizationId)
+        Organization organization =
+                organizationRepository.findById(organizationId)
                 .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Organization does not exist"));
 
         if(organization.getStatus() != OrganizationStatus.ACTIVE) {
@@ -41,5 +46,6 @@ public class TenantContext {
         }
 
         return organization;
+        // returns the verified tenant Organization so callers always operate on their own organization only.
     }
 }
