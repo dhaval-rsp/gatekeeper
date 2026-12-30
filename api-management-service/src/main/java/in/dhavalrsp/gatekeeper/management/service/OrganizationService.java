@@ -31,11 +31,22 @@ import java.util.List;
 public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
+    // to look into organizations table
+
     private final ManagementUserRepository managementUserRepository;
+    // to look into management_users table
+
     private final RoleRepository roleRepository;
+    // to look into roles table
+
     private final PasswordEncoder passwordEncoder;
+    // hashes tenant admin passwords with BCrypt before saving
+
     private final TenantContext tenantContext;
+    // reads organizationId from the current request's JWT and loads the active Organization from DB
+
     private final AuditService auditService;
+    // auditing every action
 
     public OrganizationService(OrganizationRepository organizationRepository,
                                ManagementUserRepository managementUserRepository,
@@ -59,16 +70,18 @@ public class OrganizationService {
     // CREATE --> creating organization
     @Transactional
     public OrganizationResponse create(OrganizationRequest request) {
-        // request accepts only 2 prams --> name and slug
+        // request accepts 2 JSON body fields --> name and slug
 
         long startedAt = System.nanoTime();
+        // captures start time in nanoseconds to calculate durationMs in auditService.record(...)
 
         checkUnique(request.getName(), request.getSlug(), null);
+        // currentId is null because this is a new org (no existing row to exclude)
 
         // entity object created
         Organization organization = new Organization();
 
-        // setting entity object with the help of request params and other valuse
+        // setting entity object with the help of request fields and default values
         organization.setName(request.getName());
         organization.setSlug(request.getSlug());
         organization.setStatus(OrganizationStatus.PENDING);
@@ -83,7 +96,7 @@ public class OrganizationService {
                 organization.getId().toString(), startedAt,
                 "Organization created in PENDING status");
 
-        // returing organizationresponse by converting entity object using from method
+        // returning OrganizationResponse by converting entity object using from()
         return OrganizationResponse.from(organization);
     }
 
@@ -112,22 +125,23 @@ public class OrganizationService {
         return OrganizationResponse.from(getOrganization(id));
     }
 
-    // UPDATE --> update using organization id + org request parms
+    // UPDATE --> update using organization id + OrganizationRequest JSON body
     @Transactional
     public OrganizationResponse update(Long id, OrganizationRequest request) {
-        // from request object taking name and slug params only
+        // from request body taking name and slug fields only
 
         long startedAt = System.nanoTime();
 
         // entity variable storing organization object which fetched from helper method getOrganization
         Organization organization = getOrganization(id);
 
-        // confirmed uniquness
+        // confirmed uniqueness (passes id so keeping this org's own current name/slug is allowed)
         checkUnique(request.getName(), request.getSlug(), id);
 
         organization.setName(request.getName());
         organization.setSlug(request.getSlug());
         organization.setUpdatedAt(LocalDateTime.now());
+        // no save() needed: inside @Transactional, Hibernate automatically detects changes to managed entities and runs UPDATE on commit (dirty checking)
 
         auditService.record(organization, "UPDATE_ORGANIZATION",
                 "ORGANIZATION", id.toString(), startedAt,
@@ -136,10 +150,10 @@ public class OrganizationService {
         return OrganizationResponse.from(organization);
     }
 
-    // CHANGESTATUS --> updating status using organization id + request parms
+    // CHANGESTATUS --> updating status using organization id + OrganizationStatusRequest JSON body
     @Transactional
     public OrganizationResponse changeStatus(Long id, OrganizationStatusRequest request) {
-        // from request we are getting only status that is enum [PENDING, ACTIVE like enum]
+        // from request body we are getting only status (enum: PENDING, ACTIVE, etc.)
 
         long startedAt = System.nanoTime();
 
@@ -152,7 +166,7 @@ public class OrganizationService {
                     "Use DELETE to soft-delete an organization");
         }
 
-        // Except DELETE any other status will be setted
+        // except DELETED, any other status will be set
         organization.setStatus(request.getStatus());
         organization.setUpdatedAt(LocalDateTime.now());
 
@@ -169,7 +183,7 @@ public class OrganizationService {
         long startedAt = System.nanoTime();
 
         Organization organization = getOrganization(id); // fetched organization object
-        organization.setStatus(OrganizationStatus.DELETED); // applied delete method
+        organization.setStatus(OrganizationStatus.DELETED); // soft-delete: marks status DELETED (row stays in DB with deleted_at set)
         organization.setDeletedAt(LocalDateTime.now());
         organization.setUpdatedAt(LocalDateTime.now());
 
@@ -182,10 +196,10 @@ public class OrganizationService {
     // ********** TENANT ADMIN CRUD METHODS ********** //
     //-------------------------------------------------//
 
-    // CREATETENANTADMIN --> creating tenant admin using org id + tenant admin request parms
+    // CREATETENANTADMIN --> creating tenant admin using org id + TenantAdminRequest JSON body
     @Transactional
     public TenantAdminResponse createTenantAdmin(Long organizationId, TenantAdminRequest request) {
-        // TenantAdminRequest request params takes name and password only
+        // TenantAdminRequest JSON body accepts: username, password, and enabled (defaults to true)
 
         long startedAt = System.nanoTime();
         Organization organization = getOrganization(organizationId); // fetched organization object from helper method
@@ -193,15 +207,15 @@ public class OrganizationService {
         if(managementUserRepository.findByOrganizationId(organizationId).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT,
                     "This organization already has a tenant administrator");
-        } // checking in managementuser repo that is management_user table it should not have current org id
+        } // checking in management_users table: this organization should not already have a tenant admin
 
         if(managementUserRepository.existsByUsername(request.getUsername())) {
             throw new ApiException(HttpStatus.CONFLICT, "Username already exists");
-        } // username should be unique checking in managementuserrepo that is management_user table
+        } // username should be unique across management_users table
 
         Role role = roleRepository.findByName("TENANT_ADMIN")
                 .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
-                        "TENANT_ADMIN role is missing"));
+                        "TENANT_ADMIN role is missing")); // loads the seeded TENANT_ADMIN role from roles table (throws 500 if missing)
 
         ManagementUser user = new ManagementUser();
         user.setOrganization(organization);
@@ -220,15 +234,16 @@ public class OrganizationService {
         return TenantAdminResponse.from(user);
     }
 
+    // GETTENANTADMIN --> fetches the single tenant admin belonging to the given organization
     @Transactional(readOnly = true)
     public TenantAdminResponse getTenantAdmin(Long organizationId) {
         return TenantAdminResponse.from(getTenantAdminEntity(organizationId));
     }
 
+    // UPDATETENANTADMIN --> updates tenant admin using org id + TenantAdminRequest JSON body
     @Transactional
     public TenantAdminResponse updateTenantAdmin(Long organizationId, TenantAdminRequest request) {
-        // TenantAdminRequest object takes name and password only
-        // we are taking org id , username, password as input
+        // TenantAdminRequest JSON body accepts: username, password, and enabled (defaults to true)
 
         long startedAt = System.nanoTime();
         ManagementUser user = getTenantAdminEntity(organizationId); // fetched tenantadmin object from given org id
@@ -238,7 +253,7 @@ public class OrganizationService {
                 because user equals request same then true but ! makes it false
         if your entered username not equals to user's username
                 so user equals request becomes false but ! makes it true now check 2nd condition
-                the request username [your entered username] should not exist in managemet user repo
+                the request username [your entered username] should not exist in management user repo
          */
         if(!user.getUsername().equals(request.getUsername())
                 && managementUserRepository.existsByUsername(request.getUsername())
@@ -266,20 +281,22 @@ public class OrganizationService {
 
         auditService.record(user.getOrganization(), "DELETE_TENANT_ADMIN",
                 "MANAGEMENT_USER", user.getId().toString(), startedAt,
-                "Tenant administrator deleted");
+                "Tenant administrator deleted"); // recorded BEFORE delete(user) so the audit log still has the user's ID and organization
 
         managementUserRepository.delete(user);
     }
 
-    //--------------------------------------------------------------------------//
-    // ********** OWN ORGANIZATION CRUD METHODS USED BY TENANT ADMIN ********** //
-    //--------------------------------------------------------------------------//
+    //---------------------------------------------------------------------------------//
+    // ********** OWN ORGANIZATION READ/UPDATE METHODS USED BY TENANT ADMIN ********** //
+    //---------------------------------------------------------------------------------//
 
+    // resolves the caller's own org from the JWT via TenantContext (no {id} parameter needed)
     @Transactional(readOnly = true)
     public OrganizationResponse getOwnOrganization() {
         return OrganizationResponse.from(tenantContext.getOrganization());
     }
 
+    // updates only the caller's own org name (resolved from the JWT via TenantContext)
     @Transactional
     public OrganizationResponse updateOwnOrganization(TenantOrganizationRequest request) {
         long startedAt = System.nanoTime();
@@ -313,12 +330,13 @@ public class OrganizationService {
 
     // getTenantAdminEntity - gives management user object by org id
     private ManagementUser getTenantAdminEntity(Long organizationId) {
-        getOrganization(organizationId);
+        getOrganization(organizationId); // called first to verify the org exists and isn't DELETED (throws 404 before querying users)
         return managementUserRepository.findByOrganizationId(organizationId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Tenant administrator not found"));
     }
 
-    // checkUnique - validating uniquness of organization
+    // checkUnique - validates uniqueness of organization name and slug
+    // currentId is null on create (any match = conflict), non-null on update (allows keeping the org's own current name/slug)
     private void checkUnique(String name, String slug, Long currentId) {
         if(organizationRepository.existsByNameIgnoreCase(name)) {
             Organization current = currentId == null ?
