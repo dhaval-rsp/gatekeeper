@@ -7,6 +7,7 @@ import in.dhavalrsp.gatekeeper.management.dto.responseDto.AuditRecordResponse;
 import in.dhavalrsp.gatekeeper.management.dto.responseDto.RouteResponse;
 import in.dhavalrsp.gatekeeper.management.dto.responseDto.RouteVersionResponse;
 import in.dhavalrsp.gatekeeper.management.entity.*;
+import in.dhavalrsp.gatekeeper.management.event.GatewayConfigurationEventService;
 import in.dhavalrsp.gatekeeper.management.exception.ApiException;
 import in.dhavalrsp.gatekeeper.management.repository.ApiRouteRepository;
 import in.dhavalrsp.gatekeeper.management.repository.ControlPlaneAuditRecordRepository;
@@ -46,12 +47,16 @@ public class RouteService {
     private final ObjectMapper objectMapper;
     // Jackson helper that converts RouteResponse DTO into a JSON string for version snapshots
 
+    private final GatewayConfigurationEventService configurationEventService;
+    // to publish kafka events
+
     public RouteService(ApiRouteRepository apiRouteRepository,
                         RouteConfigurationVersionRepository versionRepository,
                         ControlPlaneAuditRecordRepository auditRecordRepository,
                         TenantContext tenantContext,
                         AuditService auditService,
-                        ObjectMapper objectMapper) {
+                        ObjectMapper objectMapper,
+                        GatewayConfigurationEventService configurationEventService) {
 
         this.apiRouteRepository = apiRouteRepository;
         this.versionRepository = versionRepository;
@@ -59,6 +64,7 @@ public class RouteService {
         this.tenantContext = tenantContext;
         this.auditService = auditService;
         this.objectMapper = objectMapper;
+        this.configurationEventService = configurationEventService;
     }
 
     // Most methods below are for TENANT_ADMIN (except findAllActiveForGateway, which is for GATEWAY_SERVICE)
@@ -104,6 +110,11 @@ public class RouteService {
         auditService.record(organization, "CREATE_ROUTE",
                 "API_ROUTE", route.getRouteId(), startedAt,
                 "Route configuration version 1 created");
+
+        configurationEventService.publish("CREATED", organization.getId(),
+                route.getRouteId(), route.getConfigurationVersion());
+        // publishing local event
+
         return RouteResponse.from(route);
         // converts the saved entity to a RouteResponse DTO
     }
@@ -153,6 +164,9 @@ public class RouteService {
                 route.getRouteId(), startedAt, "Route configuration version " +
                         route.getConfigurationVersion() + " created");
 
+        configurationEventService.publish("UPDATED", organization.getId(),
+                route.getRouteId(), route.getConfigurationVersion());
+
         return RouteResponse.from(route);
     }
 
@@ -178,6 +192,9 @@ public class RouteService {
         auditService.record(organization, action, "API_ROUTE", route.getRouteId(), startedAt,
                 "Route configuration version " + route.getConfigurationVersion() + " created");
 
+        configurationEventService.publish(changeType, organization.getId(),
+                route.getRouteId(), route.getConfigurationVersion());
+
         return RouteResponse.from(route);
     }
 
@@ -197,6 +214,9 @@ public class RouteService {
         auditService.record(organization, "DELETE_ROUTE", "API_ROUTE", route.getRouteId(), startedAt,
                 "Final configuration saved as version " + route.getConfigurationVersion());
         // recorded BEFORE deleting so routeId and organization are still available
+
+        configurationEventService.publish("DELETED", organization.getId(),
+                route.getRouteId(), route.getConfigurationVersion());
 
         apiRouteRepository.delete(route);
         // hard-deletes the route row (cascade deletes its allowed methods and header rules; version history stays intact)

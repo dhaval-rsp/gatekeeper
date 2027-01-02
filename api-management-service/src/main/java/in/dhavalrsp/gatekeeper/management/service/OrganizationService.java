@@ -1,5 +1,6 @@
 package in.dhavalrsp.gatekeeper.management.service;
 
+import in.dhavalrsp.gatekeeper.management.event.GatewayConfigurationEventService;
 import in.dhavalrsp.gatekeeper.management.repository.ManagementUserRepository;
 import in.dhavalrsp.gatekeeper.management.repository.OrganizationRepository;
 import in.dhavalrsp.gatekeeper.management.repository.RoleRepository;
@@ -48,12 +49,16 @@ public class OrganizationService {
     private final AuditService auditService;
     // auditing every action
 
+    private final GatewayConfigurationEventService configurationEventService;
+    // to publish kafka event
+
     public OrganizationService(OrganizationRepository organizationRepository,
                                ManagementUserRepository managementUserRepository,
                                RoleRepository roleRepository,
                                PasswordEncoder passwordEncoder,
                                TenantContext tenantContext,
-                               AuditService auditService) {
+                               AuditService auditService,
+                               GatewayConfigurationEventService configurationEventService) {
 
         this.organizationRepository = organizationRepository;
         this.managementUserRepository = managementUserRepository;
@@ -61,6 +66,7 @@ public class OrganizationService {
         this.passwordEncoder = passwordEncoder;
         this.tenantContext = tenantContext;
         this.auditService = auditService;
+        this.configurationEventService = configurationEventService;
     }
 
     //-------------------------------------------------//
@@ -147,6 +153,9 @@ public class OrganizationService {
                 "ORGANIZATION", id.toString(), startedAt,
                 "Organization name and slug updated");
 
+        configurationEventService.publish("ORGANIZATION_UPDATED",
+                organization.getId(), null, null);
+
         return OrganizationResponse.from(organization);
     }
 
@@ -174,6 +183,9 @@ public class OrganizationService {
                 "ORGANIZATION", id.toString(),
                 startedAt, "Status changed to " + request.getStatus());
 
+        configurationEventService.publish("ORGANIZATION_" + request.getStatus(),
+                organization.getId(), null, null);
+
         return OrganizationResponse.from(organization);
     }
 
@@ -190,6 +202,9 @@ public class OrganizationService {
         auditService.record(organization, "DELETE_ORGANIZATION",
                 "ORGANIZATION", id.toString(), startedAt,
                 "Organization soft-deleted");
+
+        configurationEventService.publish("ORGANIZATION_DELETED",
+                organization.getId(), null, null);
     }
 
     //-------------------------------------------------//

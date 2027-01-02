@@ -20,7 +20,12 @@ public class GatewayConfigurationEventService {
 
 
         eventPublisher.publishEvent(new GatewayConfigurationChangeEvent(
-                UUID.randomUUID().toString(), "GATEWAY_CONFIGURATION_CHANGED", changeType,
-                organizationId, routeId, configurationVersion, LocalDateTime.now()));
+                UUID.randomUUID().toString(),
+                "GATEWAY_CONFIGURATION_CHANGED",
+                changeType,
+                organizationId,
+                routeId,
+                configurationVersion,
+                LocalDateTime.now()));
     }
 }
